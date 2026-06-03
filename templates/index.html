@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>BG Generator</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #f4f4f5;
+  --surface: #ffffff;
+  --border:  #e4e4e7;
+  --text:    #18181b;
+  --muted:   #71717a;
+  --subtle:  #a1a1aa;
+  --danger:  #ef4444;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+header {
+  flex-shrink: 0;
+  height: 44px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+}
+header h1 { font-size: 13px; font-weight: 600; }
+header .dim { font-size: 12px; color: var(--muted); }
+.auto-toggle {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.auto-toggle input { cursor: pointer; }
+
+/* ── Layout ── */
+.layout { flex: 1; display: flex; overflow: hidden; }
+
+/* ── Sidebar ── */
+aside {
+  width: 270px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.section {
+  padding: 12px 13px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--muted);
+  margin-bottom: 9px;
+}
+
+/* Palette */
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.pal-btn {
+  height: 28px;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255,255,255,.9);
+  text-shadow: 0 1px 3px rgba(0,0,0,.4);
+  transition: border-color .1s, transform .1s;
+}
+.pal-btn:hover { transform: scale(1.04); }
+.pal-btn.active { border-color: var(--text); }
+
+.color-row { display: flex; align-items: center; gap: 8px; }
+.color-row span { font-size: 11px; color: var(--muted); }
+input[type=color] {
+  flex: 1;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  padding: 2px;
+}
+
+/* Fields */
+.field { margin-bottom: 9px; }
+.field-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+.field-label b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+input[type=range] { width: 100%; accent-color: var(--text); cursor: pointer; }
+
+.seed-row { display: flex; gap: 5px; }
+.seed-row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.seed-row input::placeholder { color: var(--subtle); }
+.icon-btn {
+  flex-shrink: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 0 9px;
+  cursor: pointer;
+  font-size: 15px;
+  transition: color .15s, background .15s;
+}
+.icon-btn:hover { color: var(--text); background: var(--border); }
+
+/* ── Pipeline ── */
+.pipeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+  min-height: 24px;
+}
+
+.pipeline-empty {
+  font-size: 11px;
+  color: var(--subtle);
+  font-style: italic;
+  padding: 4px 0;
+}
+
+.pipeline-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 5px 6px;
+  cursor: grab;
+  user-select: none;
+  transition: box-shadow .1s, border-color .1s, opacity .15s;
+}
+.pipeline-item:active { cursor: grabbing; }
+.pipeline-item:hover { border-color: #c4c4c7; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.pipeline-item.dragging { opacity: .35; }
+.pipeline-item.drag-over { border-top: 2px solid var(--text); }
+
+.drag-handle {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--subtle);
+  cursor: grab;
+  line-height: 1;
+}
+
+.pi-name {
+  font-size: 11px;
+  font-weight: 500;
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.pi-slider { flex: 1; min-width: 0; }
+
+.pi-val {
+  font-size: 10px;
+  color: var(--muted);
+  width: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.remove-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--subtle);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  transition: color .1s;
+}
+.remove-btn:hover { color: var(--danger); }
+
+/* Add effect */
+.add-fx { position: relative; }
+.add-fx-btn {
+  width: 100%;
+  padding: 6px 10px;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .15s, color .15s;
+}
+.add-fx-btn:hover { border-color: var(--muted); color: var(--text); }
+
+.fx-menu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.11);
+  display: none;
+  z-index: 100;
+  overflow: hidden;
+}
+.fx-menu.open { display: block; }
+
+.fx-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .1s;
+}
+.fx-menu-item:hover { background: var(--bg); }
+.fx-menu-hint { font-size: 10px; color: var(--subtle); }
+
+/* Actions */
+.actions {
+  padding: 12px 13px;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.btn {
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  transition: background .15s;
+}
+.btn:hover { background: var(--border); }
+.btn.primary {
+  background: var(--text);
+  color: #fff;
+  border-color: var(--text);
+  font-weight: 600;
+}
+.btn.primary:hover { background: #27272a; }
+
+/* ── Main ── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.preview {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8e8ea;
+  position: relative;
+  overflow: hidden;
+  padding: 24px;
+}
+.preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 4px 32px rgba(0,0,0,.14);
+  display: none;
+}
+.placeholder-text { font-size: 13px; color: #c4c4c8; }
+
+.spinner-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.spinner {
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid #d4d4d8;
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Gallery */
+.gallery-header {
+  flex-shrink: 0;
+  height: 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.gallery-count {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--subtle);
+}
+
+.gallery {
+  flex-shrink: 0;
+  height: 80px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.gallery:empty::before {
+  content: 'Les variantes générées apparaissent ici';
+  font-size: 11px;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+.gallery img {
+  height: 64px;
+  width: auto;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: .55;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+  transition: opacity .15s;
+}
+.gallery img:hover { opacity: .85; }
+.gallery img.active { opacity: 1; border-color: var(--text); }
+
+/* Status */
+footer {
+  flex-shrink: 0;
+  height: 25px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BG Generator</h1>
+  <span class="dim">LinkedIn · 1200×628</span>
+  <label class="auto-toggle">
+    <input type="checkbox" id="autoGen" checked>
+    Auto
+  </label>
+</header>
+
+<div class="layout">
+  <aside>
+
+    <!-- PALETTE -->
+    <div class="section">
+      <div class="section-label">Palette</div>
+      <div class="palette-grid" id="paletteGrid"></div>
+      <div class="color-row">
+        <span>hex</span>
+        <input type="color" id="colorPicker" value="#E8640C">
+      </div>
+    </div>
+
+    <!-- BASE -->
+    <div class="section">
+      <div class="section-label">Base</div>
+      <div class="field">
+        <div class="field-label">Calques <b id="layersNum">5</b></div>
+        <input type="range" id="layers" min="2" max="6" value="5" step="1">
+      </div>
+      <div class="field">
+        <div class="field-label">Seed</div>
+        <div class="seed-row">
+          <input type="number" id="seed" placeholder="aléatoire">
+          <button class="icon-btn" id="newSeed" title="Nouveau seed">⟳</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PIPELINE -->
+    <div class="section" style="flex:1">
+      <div class="section-label">Pipeline d'effets</div>
+      <div class="pipeline-list" id="pipelineList"></div>
+      <div class="add-fx">
+        <button class="add-fx-btn" id="addFxBtn">＋ Ajouter un effet</button>
+        <div class="fx-menu" id="fxMenu"></div>
+      </div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="actions">
+      <button class="btn primary" id="btnGen">Générer</button>
+      <button class="btn" id="btnSave">Enregistrer dans backgrounds/</button>
+    </div>
+
+  </aside>
+
+  <div class="main">
+    <div class="preview">
+      <div class="placeholder-text" id="placeholder">← Choisissez une palette</div>
+      <img id="previewImg" alt="preview">
+      <div class="spinner-overlay" id="spinnerOverlay">
+        <div class="spinner"></div>
+      </div>
+    </div>
+    <div class="gallery-header" id="galleryHeader">
+      <span>Historique de session</span>
+      <span id="galleryCount" class="gallery-count"></span>
+    </div>
+    <div class="gallery" id="gallery"></div>
+  </div>
+</div>
+
+<footer id="status">Prêt</footer>
+
+<script>
+const PALETTES = {
+  orange: "#E8640C", bleu: "#1A3CA0", violet: "#6B22A8",
+  sombre: "#3A3A45", vert:  "#0E7A50", rouge:  "#C0392B",
+  rose:   "#D63384", jaune: "#D4A017", cyan:   "#0891B2",
+};
+
+// Tous les effets disponibles dans le menu
+const ALL_FX = [
+  { name: "blur",       label: "Flou",       min: 0,   max: 5,   step: 0.1,  def: 1.5  },
+  { name: "grain",      label: "Grain",      min: 0,   max: 1,   step: 0.05, def: 0.25 },
+  { name: "vignette",   label: "Vignette",   min: 0,   max: 1,   step: 0.05, def: 0.4  },
+  { name: "contrast",   label: "Contraste",  min: 0.5, max: 2,   step: 0.05, def: 1.2  },
+  { name: "saturation", label: "Saturation", min: 0,   max: 2,   step: 0.05, def: 1.2  },
+  { name: "brightness", label: "Luminosité", min: 0.5, max: 1.5, step: 0.05, def: 1.0  },
+  { name: "sharpen",    label: "Netteté",    min: 0,   max: 3,   step: 0.1,  def: 1.5  },
+  { name: "pixelize",   label: "Pixel",      min: 2,   max: 20,  step: 1,    def: 4    },
+  { name: "posterize",  label: "Poster",     min: 1,   max: 8,   step: 1,    def: 4    },
+  { name: "invert",     label: "Inversion",  def: null },
+  { name: "emboss",     label: "Emboss",     def: null },
+  { name: "edge",       label: "Contours",   def: null },
+];
+
+// ── State ──────────────────────────────────────────────────────
+let selectedPalette = "orange";
+let useCustomColor  = false;
+let pipeline        = []; // [{ name, value }, ...]
+let draggedIdx      = null;
+
+// ── Palette ────────────────────────────────────────────────────
+const pgEl = document.getElementById("paletteGrid");
+Object.entries(PALETTES).forEach(([name, hex]) => {
+  const btn = document.createElement("button");
+  btn.className = "pal-btn" + (name === selectedPalette ? " active" : "");
+  btn.style.background = hex;
+  btn.textContent = name;
+  btn.onclick = () => {
+    pgEl.querySelectorAll(".pal-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedPalette = name;
+    useCustomColor  = false;
+    schedule();
+  };
+  pgEl.appendChild(btn);
+});
+
+document.getElementById("colorPicker").addEventListener("input", () => {
+  pgEl.querySelectorAll(".pal-btn").forEach(b => b.classList.remove("active"));
+  useCustomColor  = true;
+  selectedPalette = null;
+  schedule();
+});
+
+// ── Layers ─────────────────────────────────────────────────────
+const layersEl = document.getElementById("layers");
+layersEl.addEventListener("input", () => {
+  document.getElementById("layersNum").textContent = layersEl.value;
+  schedule();
+});
+
+// ── Seed ───────────────────────────────────────────────────────
+document.getElementById("seed").addEventListener("input", schedule);
+document.getElementById("newSeed").onclick = () => {
+  document.getElementById("seed").value = "";
+  schedule();
+};
+
+// ── Pipeline helpers ───────────────────────────────────────────
+const getFx = name => ALL_FX.find(f => f.name === name);
+
+// ── Render pipeline list ───────────────────────────────────────
+function renderPipeline() {
+  const list = document.getElementById("pipelineList");
+  list.innerHTML = "";
+
+  if (pipeline.length === 0) {
+    list.innerHTML = '<div class="pipeline-empty">Aucun effet — ajoutez-en ci-dessous</div>';
+    return;
+  }
+
+  pipeline.forEach((item, index) => {
+    const fx  = getFx(item.name);
+    const el  = document.createElement("div");
+    el.className  = "pipeline-item";
+    el.draggable  = true;
+
+    // ① Drag handle
+    const handle = document.createElement("div");
+    handle.className = "drag-handle";
+    handle.textContent = "⠿";
+
+    // ② Name
+    const nameEl = document.createElement("div");
+    nameEl.className = "pi-name";
+    nameEl.textContent = fx ? fx.label : item.name;
+
+    el.append(handle, nameEl);
+
+    // ③ Slider + value (only for effects that take a numeric value)
+    if (fx && fx.def !== null) {
+      const digits = fx.step < 1 ? 1 : 0;
+
+      const slider    = document.createElement("input");
+      slider.type     = "range";
+      slider.className= "pi-slider";
+      slider.min      = fx.min;
+      slider.max      = fx.max;
+      slider.step     = fx.step;
+      slider.value    = item.value ?? fx.def;
+
+      const valEl     = document.createElement("div");
+      valEl.className = "pi-val";
+      valEl.textContent = parseFloat(slider.value).toFixed(digits);
+
+      slider.addEventListener("input", () => {
+        const v = parseFloat(slider.value);
+        pipeline[index].value = v;
+        valEl.textContent     = v.toFixed(digits);
+        schedule();
+      });
+
+      // Empêche le drag de démarrer quand on manipule le slider
+      slider.addEventListener("mousedown", () => {
+        el.draggable = false;
+        const restore = () => {
+          el.draggable = true;
+          document.removeEventListener("mouseup", restore);
+        };
+        document.addEventListener("mouseup", restore);
+      });
+
+      el.append(slider, valEl);
+    }
+
+    // ④ Remove button
+    const rm = document.createElement("button");
+    rm.className  = "remove-btn";
+    rm.textContent= "×";
+    rm.title      = "Supprimer";
+    rm.onclick    = (e) => { e.stopPropagation(); pipeline.splice(index, 1); renderPipeline(); schedule(); };
+    el.appendChild(rm);
+
+    // ── Drag & drop ────────────────────────────────────────────
+    el.addEventListener("dragstart", (e) => {
+      draggedIdx = index;
+      e.dataTransfer.effectAllowed = "move";
+      setTimeout(() => el.classList.add("dragging"), 0);
+    });
+    el.addEventListener("dragend", () => {
+      el.classList.remove("dragging");
+      list.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over"));
+    });
+    el.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      list.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over"));
+      el.classList.add("drag-over");
+    });
+    el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+    el.addEventListener("drop", (e) => {
+      e.preventDefault();
+      el.classList.remove("drag-over");
+      if (draggedIdx === null || draggedIdx === index) return;
+      const moved = pipeline.splice(draggedIdx, 1)[0];
+      pipeline.splice(index, 0, moved);
+      draggedIdx = null;
+      renderPipeline();
+      schedule();
+    });
+
+    list.appendChild(el);
+  });
+}
+
+// ── "Add effect" dropdown ──────────────────────────────────────
+const fxMenuEl = document.getElementById("fxMenu");
+
+ALL_FX.forEach(fx => {
+  const item  = document.createElement("div");
+  item.className = "fx-menu-item";
+
+  const label = document.createElement("span");
+  label.textContent = fx.label;
+  const hint  = document.createElement("span");
+  hint.className    = "fx-menu-hint";
+  hint.textContent  = fx.def !== null ? "valeur" : "simple";
+
+  item.append(label, hint);
+  item.addEventListener("click", () => {
+    pipeline.push({ name: fx.name, value: (fx.def !== null) ? fx.def : null });
+    renderPipeline();
+    schedule();
+    fxMenuEl.classList.remove("open");
+  });
+  fxMenuEl.appendChild(item);
+});
+
+document.getElementById("addFxBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  fxMenuEl.classList.toggle("open");
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".add-fx")) fxMenuEl.classList.remove("open");
+});
+
+// ── Generate ───────────────────────────────────────────────────
+let debounceTimer = null;
+
+function schedule() {
+  if (!document.getElementById("autoGen").checked) return;
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(doGenerate, 650);
+}
+
+document.getElementById("btnGen").onclick  = () => { clearTimeout(debounceTimer); doGenerate(); };
+document.getElementById("btnSave").onclick = () => { clearTimeout(debounceTimer); doGenerate(true); };
+
+async function doGenerate(save = false) {
+  document.getElementById("spinnerOverlay").style.display = "flex";
+  setStatus("Génération…");
+
+  const seedRaw = document.getElementById("seed").value.trim();
+
+  try {
+    const res = await fetch("/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        palette: useCustomColor ? null : selectedPalette,
+        color:   useCustomColor ? document.getElementById("colorPicker").value : null,
+        layers:  parseInt(layersEl.value),
+        seed:    seedRaw ? parseInt(seedRaw) : null,
+        effects: pipeline.map(p => ({ name: p.name, value: p.value })),
+        save,
+      }),
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (!seedRaw) {
+      document.getElementById("seed").value = data.seed;
+    }
+
+    const img = document.getElementById("previewImg");
+    img.src            = "data:image/png;base64," + data.preview;
+    img.style.display  = "block";
+    document.getElementById("placeholder").style.display = "none";
+
+    addToGallery(data.preview, data.seed);
+
+    const note = data.filename ? ` · Enregistrée : ${data.filename}` : "";
+    setStatus(`Seed ${data.seed} · 1200×628 · ${layersEl.value} calques${note}`);
+  } catch (e) {
+    setStatus("Erreur : " + e.message);
+  } finally {
+    document.getElementById("spinnerOverlay").style.display = "none";
+  }
+}
+
+// ── Gallery ────────────────────────────────────────────────────
+let galleryCount = 0;
+
+function addToGallery(b64, seed) {
+  const strip = document.getElementById("gallery");
+  strip.querySelectorAll("img").forEach(i => i.classList.remove("active"));
+
+  galleryCount++;
+  document.getElementById("galleryCount").textContent = `${galleryCount} image${galleryCount > 1 ? "s" : ""} · cliquez pour comparer`;
+
+  const img    = document.createElement("img");
+  img.src      = "data:image/png;base64," + b64;
+  img.title    = `Seed ${seed}`;
+  img.classList.add("active");
+  img.onclick  = () => {
+    document.getElementById("previewImg").src = img.src;
+    strip.querySelectorAll("img").forEach(i => i.classList.remove("active"));
+    img.classList.add("active");
+  };
+  strip.insertBefore(img, strip.firstChild);
+}
+
+function setStatus(msg) { document.getElementById("status").textContent = msg; }
+
+// Init
+renderPipeline();
+setTimeout(() => doGenerate(), 300);
+</script>
+
+</body>
+</html>

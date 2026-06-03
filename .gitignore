@@ -1,0 +1,43 @@
+# ── Ce dépôt ne versionne que le générateur de fonds Python ──────────
+# Tout le reste (CLI LinkedIn TypeScript, node, secrets) est ignoré.
+
+# LinkedIn CLI (TypeScript/Node)
+node_modules/
+dist/
+src/
+scripts/
+package.json
+package-lock.json
+tsconfig.json
+.claude/
+
+# Données / sorties non versionnées
+linkedin/
+posts/
+backgrounds/
+*.png
+!examples/*.png
+
+# Secrets & config
+.env
+.env.example
+
+# ── Python ───────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── OS / éditeurs ────────────────────────────────────────────────────
+.DS_Store
+*.swp
+.idea/
+.vscode/
